@@ -2,24 +2,21 @@
 //
 //   node scripts/terminal.mjs [output-path]
 //
-// The GitHub numbers come from the public contribution calendar (the same data as the graph on
-// the profile page; private work only counts if the profile is set to show it). No token and no
-// dependencies are needed, so this can run anywhere with Node 18+, for example on a schedule.
+// Everything is drawn from the text and logos below, so it needs no network and no dependencies.
+// Edit the content below and run it again to redraw the image.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-const USER = process.env.GITHUB_REPOSITORY_OWNER || "aashirfarooq436";
 const OUT = process.argv[2] || "assets/terminal.svg";
 
 // ------------------------------------------------------------------ content
 const INTRO =
-  "I'm a software engineer who builds SaaS products end to end: the billing, the user management and the AI features, built and shipped from the first commit. I've shipped five production products as lead, core or sole engineer.";
+  "I'm a software engineer who builds SaaS products end to end: the architecture, the code and the infrastructure, built and shipped from the first commit. I've shipped five production products as lead, core or sole engineer.";
 const BULLETS = [
-  "Building SaaS products in TypeScript and Python",
+  "Building AI-powered software",
   "Clean/Hexagonal architecture, DDD and SOLID",
-  "AI in production: realtime voice agents, LLM routing, voice synthesis, AI redaction",
-  "Working worldwide, available to build",
+  "AI in production: RAG, agents, LLM routing, realtime AI",
 ];
 const STACK = [
   ["languages", "#6CB6FF", ["TypeScript", "JavaScript", "Python"]],
@@ -79,48 +76,6 @@ const ICONS = {
     "path": "M22.219 11.784 11.784 22.219c-.407.407-.407 1.068 0 1.476.407.407 1.068.407 1.476 0L23.695 13.26c.407-.408.407-1.069 0-1.476-.408-.407-1.069-.407-1.476 0ZM20.132.305.305 20.132c-.407.407-.407 1.068 0 1.476.408.407 1.069.407 1.476 0L21.608 1.781c.407-.407.407-1.068 0-1.476-.408-.407-1.069-.407-1.476 0Z"
   }
 };
-
-// ------------------------------------------------------------------ GitHub numbers
-async function calendar(year) {
-  const url = `https://github.com/users/${USER}/contributions?from=${year}-01-01&to=${year}-12-31`;
-  const res = await fetch(url, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${year}`);
-  const html = await res.text();
-  const cells = [...html.matchAll(/data-date="(\d{4}-\d{2}-\d{2})" id="([^"]+)" data-level="\d"/g)].map((m) => ({
-    date: m[1],
-    id: m[2],
-  }));
-  const tips = new Map(
-    [...html.matchAll(/for="([^"]+)"[^>]*>\s*(No|\d+) contributions? on/g)].map((m) => [m[1], m[2] === "No" ? 0 : Number(m[2])]),
-  );
-  return cells.map((c) => ({ date: c.date, count: tips.get(c.id) ?? 0 }));
-}
-
-const today = new Date().toISOString().slice(0, 10);
-const thisYear = Number(today.slice(0, 4));
-const byDate = new Map();
-for (let y = thisYear - 8; y <= thisYear; y++) {
-  for (const c of await calendar(y)) if (c.date <= today) byDate.set(c.date, c);
-}
-const days = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
-if (days.length < 300) throw new Error("the contribution calendar looks wrong, so nothing was written");
-
-const total = days.reduce((s, d) => s + d.count, 0);
-const yearTotal = days.filter((d) => d.date.startsWith(String(thisYear))).reduce((s, d) => s + d.count, 0);
-let longest = 0;
-let run = 0;
-for (const d of days) {
-  run = d.count > 0 ? run + 1 : 0;
-  longest = Math.max(longest, run);
-}
-let current = 0;
-for (let i = days.length - 1; i >= 0; i--) {
-  if (days[i].count > 0) current++;
-  else if (i === days.length - 1) continue; // today is still open
-  else break;
-}
-const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const fmt = (n) => n.toLocaleString("en-US");
 
 // ------------------------------------------------------------------ drawing
 const MONO = "'SF Mono','SFMono-Regular',Menlo,Consolas,'JetBrains Mono','Liberation Mono',monospace";
@@ -186,15 +141,8 @@ gap();
 cmd("ls stack/");
 for (const [name, color, items] of STACK) rows.push({ k: "stack", name, color, items });
 gap();
-cmd("github --stats");
-rows.push({ k: "stat", name: "contributions", value: `${fmt(total)} all-time · ${fmt(yearTotal)} in ${thisYear}` });
-rows.push({ k: "stat", name: "current streak", value: plural(current, "day") });
-rows.push({ k: "stat", name: "longest streak", value: plural(longest, "day") });
-gap();
 cmd(`open ${PORTFOLIO}`);
 rows.push({ k: "link", t: `↗ https://${PORTFOLIO}` });
-gap();
-rows.push({ k: "cursor" });
 
 const TOP = BAR + 34;
 const H = TOP + rows.length * LH + 10;
@@ -213,8 +161,6 @@ const text = rows
         return `<text class="m" x="${PAD}" y="${y}" font-size="${FS}"><tspan fill="${C.bullet}">▸ </tspan><tspan fill="${C.out}">${esc(r.t)}</tspan></text>`;
       case "link":
         return `<text class="m" x="${PAD}" y="${y}" font-size="${FS}" fill="${C.bullet}" text-decoration="underline">${esc(r.t)}</text>`;
-      case "stat":
-        return `<text class="m" x="${PAD}" y="${y}" font-size="${FS}" fill="${C.dim}">${esc(r.name)}</text><text class="m" x="${COL}" y="${y}" font-size="${FS}" fill="${C.value}">${esc(r.value)}</text>`;
       case "stack": {
         let x = COL;
         let s = `<text class="m" x="${PAD}" y="${y}" font-size="${FS}" fill="${r.color}">${r.name}</text>`;
@@ -226,8 +172,6 @@ const text = rows
         }
         return s;
       }
-      default:
-        return `<text class="m" x="${PAD}" y="${y}" font-size="${FS}"><tspan fill="${C.prompt}">${PROMPT}</tspan><tspan fill="${C.cmd}" class="cur"> █</tspan></text>`;
     }
   })
   .join("\n");
@@ -237,22 +181,18 @@ const spoken = [
   INTRO,
   BULLETS.join(". ") + ".",
   STACK.map(([n, , items]) => `${n[0].toUpperCase()}${n.slice(1)}: ${items.join(", ")}.`).join(" "),
-  `GitHub: ${fmt(total)} contributions all-time, ${fmt(yearTotal)} in ${thisYear}, current streak ${plural(current, "day")}, longest streak ${plural(longest, "day")}.`,
   `Portfolio: ${PORTFOLIO}.`,
 ].join(" ");
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="tt td"><title id="tt">Terminal: Aashir Farooq</title><desc id="td">${esc(spoken)}</desc>
-<style>.m{font-family:${MONO}}.s{font-family:${SANS}}
-.cur{animation:b 1.1s steps(1) infinite}
-@keyframes b{0%,49%{fill-opacity:1}50%,100%{fill-opacity:0}}
-@media (prefers-reduced-motion:reduce){.cur{animation:none}}</style>
+<style>.m{font-family:${MONO}}.s{font-family:${SANS}}</style>
 <defs><clipPath id="w"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs>
 <g clip-path="url(#w)">
 <rect width="${W}" height="${H}" fill="${C.body}"/>
 <rect width="${W}" height="${BAR}" fill="${C.bar}"/>
 <rect y="${BAR}" width="${W}" height="1" fill="${C.line}"/>
 <circle cx="20" cy="${BAR / 2}" r="6.5" fill="#FF5F57"/><circle cx="40" cy="${BAR / 2}" r="6.5" fill="#FEBC2E"/><circle cx="60" cy="${BAR / 2}" r="6.5" fill="#28C840"/>
-<text class="s" x="${W / 2}" y="${BAR / 2 + 4.5}" font-size="13" text-anchor="middle" fill="${C.title}">aashir — zsh — 90×${rows.length}</text>
+<text class="s" x="${W / 2}" y="${BAR / 2 + 4.5}" font-size="13" text-anchor="middle" fill="${C.title}">aashir — zsh</text>
 ${text}
 </g>
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="9.5" fill="none" stroke="${C.line}"/>
@@ -261,5 +201,5 @@ ${text}
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, svg);
-console.log(`${OUT}: ${W}x${H}. ${fmt(total)} contributions, current streak ${current}, longest ${longest}.`);
+console.log(`${OUT}: ${W}x${H}.`);
 console.log(`ALT: ${spoken}`);
